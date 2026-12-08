@@ -1,6 +1,9 @@
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class GamePanel extends JPanel {
 
@@ -56,6 +59,9 @@ public class GamePanel extends JPanel {
         add(zegar, BorderLayout.WEST);
 
         // Przyciski czynności
+        // Formę zapisu losujemy raz na cały poranek.
+        List<ZapisCzasu> zapisy = Arrays.asList(ZapisCzasu.values());
+        Collections.shuffle(zapisy);
         JPanel zadania = new JPanel(
                 new GridLayout(6, 1, 10, 10));
 
@@ -64,10 +70,14 @@ public class GamePanel extends JPanel {
             final int numer = i;
             Activity a = gra.czynnosci[i];
 
-            JButton przycisk = new JButton(
-                    a.nazwa + " - " + a.czas + " min");
+            ZapisCzasu zapis = zapisy.get(i % zapisy.size());
+            JButton przycisk = new JButton(a.nazwa + " - " + zapis.opis(a.czas));
 
             przycisk.addActionListener(e -> {
+                // Anulowanie pakowania pozwala wrócić do poranka bez utraty czasu.
+                if (a == gra.pakowaniePlecaka && !spakujPlecak()) {
+                    return;
+                }
 
                 String poczatek = gra.pobierzGodzine();
 
@@ -141,13 +151,31 @@ public class GamePanel extends JPanel {
         add(dol, BorderLayout.SOUTH);
     }
 
-    private void aktualizuj() {
+    private final PlanszaPlecaka plansza = new PlanszaPlecaka();
 
+    private boolean spakujPlecak() {
+
+        JLabel opis = new JLabel("Przeciągnij do plecaka trzy rzeczy potrzebne na lekcję.");
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.add(opis, BorderLayout.NORTH);
+        panel.add(plansza);
+        Object[] opcje = {"Sprawdź", "Anuluj"};
+        while (JOptionPane.showOptionDialog(this, panel, "Spakuj plecak",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
+                null, opcje, opcje[0]) == 0) {
+            if (plansza.poprawnieSpakowany()) return true;
+            opis.setText("Popraw zawartość. Zbędne rzeczy przeciągnij na biurko.");
+        }
+        return false;
+    }
+
+    private void aktualizuj() {
         godzina.setText(gra.pobierzGodzine());
         punkty.setText("Punkty: " + gra.punkty);
 
         zegarAnalogowy.ustawCzas(gra.czas);
 
+        // Przy autobusie o 08:00 i 10 minutach drogi trzeba wyjść do 07:50.
         int pozostalo = gra.termin - gra.dojazd - gra.czas;
 
         if (pozostalo >= 0) {

@@ -1,3 +1,4 @@
+import java.util.concurrent.ThreadLocalRandom;
 
 public class GameLogic {
 
@@ -6,12 +7,18 @@ public class GameLogic {
     int termin = 8 * 60;
     int dojazd = 10;
 
+    final Activity pakowaniePlecaka = new Activity("Spakuj plecak", 10, 10, true);
+
     Activity[] czynnosci = {
-            new Activity("Zjedz śniadanie", 20, 10, true),
-            new Activity("Spakuj plecak", 10, 10, true),
-            new Activity("Umyj zęby", 5, 10, true),
-            new Activity("Obejrzyj bajkę", 25, -5, false)
+            new Activity(losuj("Zjedz śniadanie", "Przygotuj drugie śniadanie", "Wyprowadź psa"), 20, 10, true),
+            pakowaniePlecaka,
+            new Activity(losuj("Umyj zęby", "Pościel łóżko", "Napełnij bidon"), 5, 10, true),
+            new Activity(losuj("Obejrzyj bajkę", "Zagraj na konsoli", "Poczytaj komiks"), 25, -5, false)
     };
+
+    private static String losuj(String... nazwy) {
+        return nazwy[ThreadLocalRandom.current().nextInt(nazwy.length)];
+    }
 
     public String wykonajCzynnosc(int numer) {
 
@@ -26,6 +33,7 @@ public class GameLogic {
 
         int zdobytePunkty = a.punkty;
 
+        // Pełne punkty za obowiązek przysługują, gdy zostaje czas na dojście na przystanek.
         if (a.obowiazkowa && czas + dojazd > termin) {
             zdobytePunkty = 2;
         }
