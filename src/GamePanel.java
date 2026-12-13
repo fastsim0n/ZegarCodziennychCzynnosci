@@ -7,7 +7,7 @@ import java.util.List;
 
 public class GamePanel extends JPanel {
 
-    GameLogic gra = new GameLogic();
+    final GameLogic gra;
 
     JLabel godzina;
     JLabel punkty;
@@ -19,13 +19,19 @@ public class GamePanel extends JPanel {
     ClockPanel zegarAnalogowy = new ClockPanel();
 
     public GamePanel(GameWindow okno) {
+        this(okno, new GameLogic(), "");
+    }
+
+    private GamePanel(GameWindow okno, GameLogic gra, String historia) {
+        this.gra = gra;
+        osCzasu.setText(historia + gra.pobierzGodzine() + (gra.popoludnie ? " | Powrót ze szkoły\n" : " | Pobudka\n"));
 
         setLayout(new BorderLayout(15, 15));
         setBorder(BorderFactory.createEmptyBorder(
                 20, 30, 20, 30));
 
         JLabel tytul = new JLabel(
-                "Etap 1 - Poranek",
+                gra.popoludnie ? "Etap 2 - Popołudnie" : "Etap 1 - Poranek",
                 SwingConstants.CENTER);
 
         tytul.setFont(new Font("Arial", Font.BOLD, 24));
@@ -38,19 +44,19 @@ public class GamePanel extends JPanel {
 
         JPanel informacje = new JPanel(new GridLayout(5, 1));
 
-        godzina = new JLabel("07:00", SwingConstants.CENTER);
+        godzina = new JLabel("", SwingConstants.CENTER);
         godzina.setFont(new Font("Arial", Font.BOLD, 32));
 
-        punkty = new JLabel("Punkty: 0",
+        punkty = new JLabel("",
                 SwingConstants.CENTER);
 
-        pozostalyCzas = new JLabel("Czas do wyjścia: 50 min",
+        pozostalyCzas = new JLabel("",
                 SwingConstants.CENTER);
 
         informacje.add(godzina);
-        informacje.add(new JLabel("Autobus: 08:00",
+        informacje.add(new JLabel((gra.popoludnie ? "Trening: " : "Autobus: ") + String.format("%02d:%02d", gra.termin / 60, gra.termin % 60),
                 SwingConstants.CENTER));
-        informacje.add(new JLabel("Dojście: 10 minut",
+        informacje.add(new JLabel("Dojście: " + gra.dojazd + " min",
                 SwingConstants.CENTER));
         informacje.add(pozostalyCzas);
         informacje.add(punkty);
@@ -59,7 +65,7 @@ public class GamePanel extends JPanel {
         add(zegar, BorderLayout.WEST);
 
         // Przyciski czynności
-        // Formę zapisu losujemy raz na cały poranek.
+        // Formę zapisu losujemy raz na cały etap.
         List<ZapisCzasu> zapisy = Arrays.asList(ZapisCzasu.values());
         Collections.shuffle(zapisy);
         JPanel zadania = new JPanel(
@@ -71,7 +77,7 @@ public class GamePanel extends JPanel {
             Activity a = gra.czynnosci[i];
 
             ZapisCzasu zapis = zapisy.get(i % zapisy.size());
-            JButton przycisk = new JButton(a.nazwa + " - " + zapis.opis(a.czas));
+            JButton przycisk = new JButton((a.obowiazkowa ? "" : "Odpoczynek: ") + a.nazwa + " - " + zapis.opis(a.czas));
 
             przycisk.addActionListener(e -> {
                 // Anulowanie pakowania pozwala wrócić do poranka bez utraty czasu.
@@ -96,16 +102,16 @@ public class GamePanel extends JPanel {
         }
 
         // Zakończenie etapu
-        JButton autobus = new JButton("Idź na autobus");
+        JButton wyjscie = new JButton(gra.popoludnie ? "Idź na trening" : "Idź na autobus");
 
-        autobus.addActionListener(e -> {
+        wyjscie.addActionListener(e -> {
 
             String poczatek = gra.pobierzGodzine();
             String wynik = gra.zakonczEtap();
 
             osCzasu.append(poczatek + " - "
                     + gra.pobierzGodzine()
-                    + " | Dojście na przystanek\n");
+                    + (gra.popoludnie ? " | Dojście na trening\n" : " | Dojście na przystanek\n"));
 
             aktualizuj();
             komunikat.setText(wynik);
@@ -113,13 +119,20 @@ public class GamePanel extends JPanel {
             JOptionPane.showMessageDialog(this,
                     wynik + "\nGodzina: " +
                             gra.pobierzGodzine() +
-                            "\nWynik: " + gra.punkty);
+                            (gra.popoludnie ? "\nŁączny wynik: " : "\nWynik poranka: ") + gra.punkty);
 
-            okno.dispose();
-            new GameWindow();
+            if (gra.popoludnie) {
+                okno.dispose();
+                new GameWindow();
+            } else {
+                gra.rozpocznijPopoludnie();
+                okno.setContentPane(new GamePanel(okno, gra, osCzasu.getText() + "\n"));
+                okno.revalidate();
+                okno.repaint();
+            }
         });
 
-        zadania.add(autobus);
+        zadania.add(wyjscie);
 
         JButton powrot = new JButton("Wróć do menu");
 
@@ -149,6 +162,7 @@ public class GamePanel extends JPanel {
         dol.add(komunikat, BorderLayout.SOUTH);
 
         add(dol, BorderLayout.SOUTH);
+        aktualizuj();
     }
 
     private final PlanszaPlecaka plansza = new PlanszaPlecaka();
@@ -175,7 +189,6 @@ public class GamePanel extends JPanel {
 
         zegarAnalogowy.ustawCzas(gra.czas);
 
-        // Przy autobusie o 08:00 i 10 minutach drogi trzeba wyjść do 07:50.
         int pozostalo = gra.termin - gra.dojazd - gra.czas;
 
         if (pozostalo >= 0) {
